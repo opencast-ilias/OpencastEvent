@@ -10,7 +10,7 @@ declare(strict_types=1);
 class ilObjOpencastEventAccess extends ilObjectPluginAccess
 {
     /**
-     * Default RBAC permissions granted per parent-course role on creation.
+     * Default RBAC permissions granted per role of the enclosing course on creation.
      *
      * @var array<string, list<string>>
      */
@@ -79,22 +79,28 @@ class ilObjOpencastEventAccess extends ilObjectPluginAccess
     }
 
     /**
-     * Sets default RBAC permissions upon object creation
+     * Sets default RBAC permissions upon object creation.
+     *
+     * The permissions are granted to the roles of the course the object is placed in,
+     * no matter whether it is created directly in the course or further down, e.g. in a folder.
      *
      * @param int $ref_id ref id
      */
     public static function setDefaultPerms(int $ref_id): void
     {
         global $DIC;
-        $parent_id = $DIC->repositoryTree()->getParentId($ref_id);
-        $parent_obj = ilObjectFactory::getInstanceByRefId($parent_id);
-        if (!$parent_obj instanceof ilObjCourse) {
+        $course_ref_id = $DIC->repositoryTree()->checkForParentType($ref_id, 'crs');
+        if ($course_ref_id === 0) {
+            return;
+        }
+        $course = ilObjectFactory::getInstanceByRefId($course_ref_id, false);
+        if (!$course instanceof ilObjCourse) {
             return;
         }
 
-        self::grantPermissions($ref_id, $parent_obj->getDefaultMemberRole(), self::DEFAULT_PERMISSIONS['member']);
-        self::grantPermissions($ref_id, $parent_obj->getDefaultTutorRole(), self::DEFAULT_PERMISSIONS['tutor']);
-        self::grantPermissions($ref_id, $parent_obj->getDefaultAdminRole(), self::DEFAULT_PERMISSIONS['admin']);
+        self::grantPermissions($ref_id, $course->getDefaultMemberRole(), self::DEFAULT_PERMISSIONS['member']);
+        self::grantPermissions($ref_id, $course->getDefaultTutorRole(), self::DEFAULT_PERMISSIONS['tutor']);
+        self::grantPermissions($ref_id, $course->getDefaultAdminRole(), self::DEFAULT_PERMISSIONS['admin']);
     }
 
     /**
